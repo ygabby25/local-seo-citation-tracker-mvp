@@ -33,7 +33,7 @@ export default function Login({ onLogin }) {
         <div className="flex items-center gap-2.5">
           <MapPin className="w-7 h-7 text-sky-400" />
           <div>
-            <h1 className="font-semibold text-lg tracking-tight">Citewatch</h1>
+            <h1 className="font-semibold text-lg tracking-tight">Jatoba Citation Manager</h1>
             <p className="text-xs text-zinc-500">NAP consistency you own forever</p>
           </div>
         </div>

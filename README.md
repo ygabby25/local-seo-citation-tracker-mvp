@@ -1,5 +1,7 @@
 # 📍 Citewatch
 
+This branch adds **Jatoba Citation Manager**, a Canadian citation workflow built on Citewatch. See the [Phase 1 guide](docs/jatoba-phase-1.md) for setup, relocation, bulk correction tracking, CSV, and migration details.
+
 ## Get the packaged app
 
 Don't want to build from source? Get the signed installer, lifetime updates and setup support for a one-time payment at [onetimesuite.com/citewatch](https://onetimesuite.com/citewatch/) — same app, MIT source right here.

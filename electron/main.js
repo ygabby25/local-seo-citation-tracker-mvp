@@ -25,7 +25,7 @@ app.whenReady().then(() => {
       height: 880,
       autoHideMenuBar: true,
       backgroundColor: '#09090b',
-      title: 'Citewatch',
+      title: 'Jatoba Citation Manager',
       webPreferences: { contextIsolation: true, nodeIntegration: false }
     });
     // open external links (directory edit pages) in the system browser

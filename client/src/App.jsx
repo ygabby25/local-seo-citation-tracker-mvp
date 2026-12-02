@@ -50,11 +50,8 @@ export default function App() {
             className="flex items-center gap-2 font-semibold tracking-tight"
           >
             <MapPin className="w-5 h-5 text-sky-400" />
-            Citewatch
+            Jatoba Citation Manager
           </button>
-          <span className="text-xs text-zinc-500 hidden sm:block">
-            one NAP, everywhere, always
-          </span>
           <div className="flex-1" />
           <button
             onClick={() => setModal({})}

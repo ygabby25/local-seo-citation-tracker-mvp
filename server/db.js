@@ -1,6 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
+const { migrate } = require('./migrations');
 
 function nativeBindingPath() {
   // Under Electron the Node-ABI binding won't load; use the vendored Electron prebuild.
@@ -83,14 +84,7 @@ function openDb(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_tasks_business ON tasks(business_id, status);
   `);
 
-  // idempotent directory seeding (won't duplicate, won't clobber user edits)
-  const insert = db.prepare(
-    'INSERT INTO directories (name, edit_url_template, category, is_seeded) VALUES (?, ?, ?, 1) ON CONFLICT(name) DO NOTHING'
-  );
-  const seedTx = db.transaction(() => {
-    for (const d of SEED_DIRECTORIES) insert.run(d.name, d.edit_url_template, d.category);
-  });
-  seedTx();
+  migrate(db, SEED_DIRECTORIES);
 
   return db;
 }

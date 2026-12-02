@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api, timeAgo } from '../api.js';
 import StatusPill from './StatusPill.jsx';
+import CorrectionWorkspace from './CorrectionWorkspace.jsx';
 
 const field = 'w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500';
 
@@ -102,6 +103,7 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
   const [business, setBusiness] = useState(null);
   const [listings, setListings] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [relocations, setRelocations] = useState([]);
   const [places, setPlaces] = useState({ enabled: false });
   const [audit, setAudit] = useState(null); // listing row being audited
   const [pulling, setPulling] = useState(false);
@@ -110,8 +112,10 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
 
   const load = useCallback(async () => {
     try {
-      const [b, l, t] = await Promise.all([api.business(id), api.listings(id), api.tasks(id)]);
-      setBusiness(b); setListings(l); setTasks(t);
+      const [b, l, t, moves] = await Promise.all([
+        api.business(id), api.listings(id), api.tasks(id), api.relocations(id)
+      ]);
+      setBusiness(b); setListings(l); setTasks(t); setRelocations(moves);
     } catch (e) { setError(e.message); }
   }, [id]);
 
@@ -125,7 +129,9 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
     match: checked.filter((l) => l.status === 'match').length,
     due: listings.filter((l) => l.recheck_due).length
   };
-  const openTasks = tasks.filter((t) => t.status === 'open');
+  const auditTasks = tasks.filter(task => task.kind === 'audit');
+  const openTasks = auditTasks.filter(task => task.status === 'open');
+  const completedTasks = auditTasks.filter(task => task.status === 'done');
 
   const pull = async () => {
     setPulling(true); setError('');
@@ -134,10 +140,12 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
     finally { setPulling(false); }
   };
 
-  const addDirectory = async (e) => {
+  const saveDirectory = async (e) => {
     e.preventDefault();
     try {
-      await api.createDirectory(dirForm);
+      if (dirForm.id) await api.updateDirectory(dirForm.id, dirForm);
+      else await api.createDirectory(dirForm);
+      setError('');
       setDirForm(null); load();
     } catch (err) { setError(err.message); }
   };
@@ -169,6 +177,9 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
       </div>
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
+      <CorrectionWorkspace business={business} listings={listings} relocations={relocations}
+        tasks={tasks.filter(task => task.kind !== 'audit')} onChange={load} />
+
       {openTasks.length > 0 && (
         <section className="bg-zinc-900/60 border border-amber-500/20 rounded-2xl p-5">
           <h2 className="flex items-center gap-2 text-sm font-medium text-amber-400 mb-3">
@@ -196,22 +207,32 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
         </section>
       )}
 
-      <section>
+      <section id="directory-inventory" className="scroll-mt-20">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-medium text-zinc-300">Directory audit checklist</h2>
-          <button onClick={() => setDirForm({ name: '', edit_url_template: '' })}
+          <button onClick={() => setDirForm({ name: '', edit_url_template: '', category: 'custom' })}
             className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200">
             <Plus className="w-3.5 h-3.5" /> add directory
           </button>
         </div>
         {dirForm && (
-          <form onSubmit={addDirectory} className="mb-3 flex gap-2">
-            <input className={field} placeholder="Directory name (e.g. Angi)" value={dirForm.name}
-              onChange={(e) => setDirForm({ ...dirForm, name: e.target.value })} required />
-            <input className={field} placeholder="Edit page URL (optional)" value={dirForm.edit_url_template}
-              onChange={(e) => setDirForm({ ...dirForm, edit_url_template: e.target.value })} />
-            <button className="text-sm bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium px-4 rounded-lg shrink-0"><Check className="w-4 h-4" /></button>
-            <button type="button" onClick={() => setDirForm(null)} className="text-sm px-2 text-zinc-500 shrink-0"><X className="w-4 h-4" /></button>
+          <form onSubmit={saveDirectory} className="mb-3 grid gap-2 rounded-xl border border-zinc-800 p-3 sm:grid-cols-3">
+            <label className="text-xs text-zinc-400">Directory name
+              <input className={field} value={dirForm.name}
+                onChange={(e) => setDirForm({ ...dirForm, name: e.target.value })} required />
+            </label>
+            <label className="text-xs text-zinc-400">Category
+              <input className={field} value={dirForm.category}
+                onChange={(e) => setDirForm({ ...dirForm, category: e.target.value })} />
+            </label>
+            <label className="text-xs text-zinc-400">Edit page URL (optional)
+              <input className={field} value={dirForm.edit_url_template}
+                onChange={(e) => setDirForm({ ...dirForm, edit_url_template: e.target.value })} />
+            </label>
+            <div className="flex gap-2 sm:col-span-3">
+              <button className="text-sm bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium px-3 py-1.5 rounded-lg">Save directory</button>
+              <button type="button" onClick={() => setDirForm(null)} className="text-sm px-2 text-zinc-400">Cancel</button>
+            </div>
           </form>
         )}
         <div className="space-y-2">
@@ -232,6 +253,17 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
                     edit page <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
+                <button onClick={async () => {
+                  try {
+                    const directories = await api.directories();
+                    const directory = directories.find(item => item.id === l.directory_id);
+                    if (!directory) throw new Error('Directory no longer exists.');
+                    setDirForm(directory);
+                    document.getElementById('directory-inventory').scrollIntoView({ block: 'start' });
+                  } catch (err) { setError(err.message); }
+                }} className="flex items-center gap-1 text-xs text-zinc-400 hover:text-sky-400">
+                  <Pencil className="w-3 h-3" /> Edit directory
+                </button>
                 <button onClick={() => setAudit(l)}
                   className="flex items-center gap-1.5 text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg transition-colors">
                   <RefreshCw className="w-3 h-3" /> {l.last_checked_at ? 'Re-audit' : 'Audit'}
@@ -249,11 +281,11 @@ export default function BusinessDetail({ id, onBack, onEdit }) {
         </div>
       </section>
 
-      {tasks.some((t) => t.status === 'done') && (
+      {completedTasks.length > 0 && (
         <section>
           <h2 className="text-sm font-medium text-zinc-500 mb-2">Completed tasks</h2>
           <div className="space-y-1">
-            {tasks.filter((t) => t.status === 'done').map((t) => (
+            {completedTasks.map((t) => (
               <div key={t.id} className="flex items-center gap-2 text-xs text-zinc-600">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500/60" />
                 <span className="line-through">{t.title}</span>
