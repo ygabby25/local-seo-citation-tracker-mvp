@@ -27,6 +27,7 @@ export const api = {
 
   directories: () => req('/api/directories'),
   createDirectory: (body) => req('/api/directories', { method: 'POST', body }),
+  updateDirectory: (id, body) => req(`/api/directories/${id}`, { method: 'PUT', body }),
   deleteDirectory: (id) => req(`/api/directories/${id}`, { method: 'DELETE' }),
 
   listings: (businessId) => req(`/api/businesses/${businessId}/listings`),
@@ -36,6 +37,15 @@ export const api = {
 
   tasks: (businessId) => req(`/api/businesses/${businessId}/tasks`),
   toggleTask: (id) => req(`/api/tasks/${id}/toggle`, { method: 'POST' }),
+
+  relocations: (id) => req(`/api/businesses/${id}/relocations`),
+  relocate: (id, body) => req(`/api/businesses/${id}/relocations`, { method: 'POST', body }),
+  createBulkTasks: (id, directory_ids) =>
+    req(`/api/businesses/${id}/tasks/bulk`, { method: 'POST', body: { directory_ids } }),
+  setCorrectionStatus: (id, status) =>
+    req(`/api/tasks/${id}/correction-status`, { method: 'PUT', body: { status } }),
+  citationExportUrl: (id) => `/api/businesses/${id}/citations.csv`,
+  importCitations: (id, csv) => req(`/api/businesses/${id}/citations/import`, { method: 'POST', body: { csv } }),
 
   placesStatus: () => req('/api/places/status'),
   placesPull: (businessId, query) =>

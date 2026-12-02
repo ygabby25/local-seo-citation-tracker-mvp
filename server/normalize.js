@@ -37,17 +37,64 @@ function normalizeName(raw) {
     .trim();
 }
 
+const PROVINCES = {
+  alberta: 'ab', 'british columbia': 'bc', manitoba: 'mb', 'new brunswick': 'nb',
+  'newfoundland and labrador': 'nl', 'nova scotia': 'ns', ontario: 'on',
+  'prince edward island': 'pe', quebec: 'qc', saskatchewan: 'sk',
+  'northwest territories': 'nt', nunavut: 'nu', yukon: 'yt',
+  'nouveau brunswick': 'nb', 'terre neuve et labrador': 'nl',
+  'nouvelle ecosse': 'ns', 'ile du prince edouard': 'pe',
+  'territoires du nord ouest': 'nt', 'colombie britannique': 'bc'
+};
+const POSTAL = /\b([abceghjklmnprstvxy]\d[abceghjklmnprstvwxyz])[ -]?(\d[abceghjklmnprstvwxyz]\d)$/;
+const PROVINCE_NAMES = Object.keys(PROVINCES).sort((a, b) => b.length - a.length).join('|').replaceAll(' ', '[- ]');
+const PROVINCE_SUFFIX = new RegExp(' (?:' + PROVINCE_NAMES + '|' + Object.values(PROVINCES).join('|') + ')$');
+const CANADIAN_STREETS = {
+  av: 'ave', boul: 'blvd', ch: 'chem', chemin: 'chem',
+  crescent: 'cres', croissant: 'crois', promenade: 'prom',
+  autoroute: 'aut', allee: 'all', ouest: 'w', o: 'w', nord: 'n', sud: 's', est: 'e',
+  'nord-est': 'ne', 'nord-ouest': 'nw', 'sud-est': 'se', 'sud-ouest': 'sw',
+  no: 'nw', so: 'sw'
+};
+
 function normalizeAddress(raw) {
-  const cleaned = String(raw || '')
+  let cleaned = String(raw || '')
     .toLowerCase()
-    .replace(/[.,#]/g, ' ')
-    .replace(/[^a-z0-9\s-]/g, ' ')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[.,]/g, ' ')
+    .replace(/[^a-z0-9#\s-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned
-    .split(' ')
-    .map((tok) => ABBREVIATIONS[tok] || tok)
+
+  const domestic = cleaned.replace(/\s+canada$/, '');
+  const postal = domestic.match(POSTAL);
+  const location = (postal ? domestic.slice(0, postal.index) : domestic).trim();
+  const canadian = Boolean(postal || cleaned !== domestic || PROVINCE_SUFFIX.test(location));
+
+  let unit = '';
+  if (canadian) {
+    cleaned = location.replace(PROVINCE_SUFFIX, (value) => {
+      const key = value.trim().replaceAll('-', ' ');
+      return ' ' + (PROVINCES[key] || key);
+    });
+    // Canada Post's unit-civic form and explicit suite forms use the same unit.
+    cleaned = cleaned.replace(/^([a-z0-9]+)-(\d+[a-z]?)(?= )/, (_, number, civic) => {
+      unit = number;
+      return civic;
+    });
+    cleaned = cleaned.replace(/(?:^| )(?:suite|ste|apartment|apt|appartement|app|unite|unit|bureau|#) *#? *([a-z0-9]+(?:-[a-z0-9]+)?)(?= |$)/, (match, number) => {
+      if (unit && unit !== number) return match;
+      unit = number;
+      return '';
+    });
+    if (postal) cleaned += ' ' + postal[1] + postal[2];
+  }
+
+  const address = cleaned.replace(/#/g, ' ').trim().split(/\s+/)
+    .map((token) => (canadian && CANADIAN_STREETS[token]) || ABBREVIATIONS[token] || token)
     .join(' ');
+  return unit ? address + ' unit ' + unit : address;
 }
 
 const NORMALIZERS = {

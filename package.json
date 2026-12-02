@@ -11,7 +11,7 @@
     "start": "node server/index.js",
     "postinstall": "node scripts/setup-native.js",
     "desktop": "electron .",
-    "test": "node test/smoke.js",
+    "test": "node test/smoke.js && node --test test/phase1.test.js",
     "dist": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
